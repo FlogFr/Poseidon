@@ -1,0 +1,18 @@
+-- The oldest series of the direct dependencies the bounds of poseidon.cabal
+-- allow, with recent transitive dependencies. Used by CI:
+--   cabal build --project-file=cabal.project.oldest
+packages: .
+tests: True
+
+constraints:
+  , aeson <2.2
+  , bytestring <0.12
+  , containers <0.7
+  , hspec <2.11
+  , postgresql-binary <0.14
+  , resource-pool <0.5
+  , scientific <0.3.8
+  , text <2.1
+  , time <1.13
+  , uuid-types <1.0.6
+  , vector <0.13

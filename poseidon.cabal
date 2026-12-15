@@ -1,119 +1,115 @@
-cabal-version:       2.4
-
--- The name of the package.
-name:                poseidon
-
--- The package version.  See the Haskell package versioning policy (PVP)
--- for standards guiding when and how versions should be incremented.
--- https://pvp.haskell.org
--- PVP summary:      +-+------- breaking API changes
---                   | | +----- non-breaking API additions
---                   | | | +--- code changes with no API change
-version:             0.1.1.0
-
--- A short (one-line) description of the package.
-synopsis:            Simple extensible library to run SQL file against PostgreSQL database.
-
--- A longer description of the package.
+cabal-version:   3.0
+name:            poseidon
+version:         0.2.0.0
+synopsis:        SQL-first PostgreSQL access that maps rows to your own types
 description:
-  Poseidon provides a Simple and Extensible access to PostgreSQL.
+  Poseidon runs the SQL you write against PostgreSQL and maps the rows to
+  your own Haskell types with "GHC.Generics". It is not an ORM.
   .
-  Simple: Poseidon runs a SQL query and returns a set of custom datatype.
-  **It is not an ORM.**
+  * Binary protocol, with typed parameters and type-checked results
+    (a column of the wrong type is an error, not a silently wrong value).
+  * Rows mapped to records by column name, or by position.
+  * Extensible: map your own PostgreSQL types (enums, extensions such as
+    PostGIS) without touching the library.
+  * A connection pool with health checks, timeouts, cancellation of the
+    running query on asynchronous exceptions, and a retry policy that only
+    retries what is safe to retry.
+  * Transactions with savepoints, streaming of large results, pipelined
+    batches and COPY.
   .
-  Extensible: As a user of the library, you can map your custom PostgreSQL
-  type to your Haskell datatype easily, in a pluggable way (e.g. if you're
-  using postgis, you will be most likely interested by poseidon-postgis,
-  that maps GeoJSON WKT to GeospatialGeometry).
+  See the README for a tour.
 
--- URL for the project homepage or repository.
-homepage:            https://github.com/FlogFr/poseidon
-
--- A URL where users can report bugs.
-bug-reports:         https://github.com/FlogFr/poseidon/issues
-
--- The license under which the package is released.
-license:             BSD-3-Clause
-
--- The file containing the license text.
-license-file:        LICENSE
-
--- The package author(s).
-author:              Florian Grignon
-
--- An email address to which users can send suggestions, bug reports, and
--- patches.
-maintainer:          grignon.florian@gmail.com
-
--- A copyright notice.
--- copyright:
-
-category:            Database, PostgreSQL
-
--- Extra files to be distributed with the package, such as examples or a
--- README.
-extra-source-files:  CHANGELOG.md
-
-
-library
-  -- Modules exported by the library.
-  exposed-modules:
-    Data.Poseidon
-    Database.Poseidon
-    Database.Poseidon.Internal
-
-  -- Modules included in this library but not exported.
-  -- other-modules:
-
-  -- LANGUAGE extensions used by modules in this package.
-  -- other-extensions:
-
-  ghc-options: -Wall
-
-  -- Other library packages from which modules are imported.
-  build-depends:
-      async >=2.2.2 && <2.3
-    , aeson >=1.4.5.0 && <1.5
-    , base >=4.12.0.0 && <5
-    , binary >=0.8.6.0 && <0.9
-    , binary-bits >=0.5 && <0.6
-    , bytestring >=0.10.8.2 && <0.11
-    , generics-eot >=0.4 && <0.5
-    , postgresql-libpq >=0.9.4 && <0.10
-    , random >=1.1 && <1.2
-    , scientific >=0.3.6.2 && <0.4
-    , text >=1.2 && <1.3
-    , time >=1.9 && <1.10
-    , unordered-containers >=0.2.10.0 && <0.3
-    , uuid >=1.3 && <1.14
-
-  -- Directories containing source files.
-  hs-source-dirs:      .
-
-  -- Base language which the package is written in.
-  default-language:    Haskell2010
-
-test-suite tests
-  type: exitcode-stdio-1.0
-  default-language: Haskell2010
-  hs-source-dirs: tests
-  main-is: Tests.hs
-  ghc-options: -Wall -threaded -rtsopts
-
-  build-depends:
-      aeson >=1.4.5.0 && <1.5
-    , bytestring >=0.10.8.2 && <0.11
-    , base >=4.12.0.0 && <5
-    , hspec >=2.7.1 && <2.8
-    , QuickCheck >= 2.10.0.1 && < 2.14
-    , poseidon
-    , text >=1.2 && <1.3
-    , time >=1.9 && <1.10
-    , scientific >=0.3.6.2 && <0.4
-    , postgresql-libpq >=0.9.4 && <0.10
-    , unordered-containers >=0.2.10.0 && <0.3
-    , uuid >=1.3 && <1.14
+category:        Database
+homepage:        https://github.com/FlogFr/Poseidon
+bug-reports:     https://github.com/FlogFr/Poseidon/issues
+license:         BSD-3-Clause
+license-file:    LICENSE
+author:          Florian Grignon
+maintainer:      grignon.florian@gmail.com
+copyright:       (c) 2019-2026 Florian Grignon
+build-type:      Simple
+tested-with:     GHC ==9.6.7 || ==9.8.4 || ==9.10.3 || ==9.12.4
+extra-doc-files:
+  CHANGELOG.md
+  README.md
 
 source-repository head
   type:     git
-  location: git://github.com/FlogFr/poseidon.git
+  location: https://github.com/FlogFr/Poseidon.git
+
+common warnings
+  ghc-options:
+    -Wall -Wcompat -Widentities -Wincomplete-record-updates
+    -Wincomplete-uni-patterns -Wpartial-fields -Wredundant-constraints
+    -Wmissing-export-lists
+
+common language
+  default-language:   GHC2021
+  default-extensions:
+    DefaultSignatures
+    DerivingStrategies
+    LambdaCase
+    OverloadedStrings
+
+library
+  import:          warnings, language
+  hs-source-dirs:  src
+  exposed-modules:
+    Database.Poseidon
+    Database.Poseidon.Database
+    Database.Poseidon.Error
+    Database.Poseidon.FromField
+    Database.Poseidon.FromRow
+    Database.Poseidon.Internal.Connection
+    Database.Poseidon.Oid
+    Database.Poseidon.Queries
+    Database.Poseidon.Retry
+    Database.Poseidon.Settings
+    Database.Poseidon.Statement
+    Database.Poseidon.ToField
+    Database.Poseidon.Types
+
+  build-depends:
+    , aeson              >=2.0     && <2.4
+    , base               >=4.18    && <4.22
+    , bytestring         >=0.11    && <0.13
+    , containers         >=0.6     && <0.8
+    , directory          >=1.3     && <1.4
+    , filepath           >=1.4     && <1.6
+    , postgresql-binary  >=0.13.1  && <0.16
+    , postgresql-libpq   >=0.11     && <0.12
+    , resource-pool      >=0.4     && <0.6
+    , scientific         >=0.3.7   && <0.4
+    , text               >=2.0     && <2.2
+    , time               >=1.12    && <1.17
+    , uuid-types         >=1.0.5   && <1.1
+    , vector             >=0.12    && <0.14
+
+test-suite spec
+  import:             warnings, language
+  type:               exitcode-stdio-1.0
+  hs-source-dirs:     test
+  main-is:            Main.hs
+  other-modules:
+    Integration
+    TestUtil
+    Unit
+
+  ghc-options:        -threaded -rtsopts -with-rtsopts=-N
+  build-depends:
+    , aeson
+    , base
+    , bytestring
+    , containers
+    , directory
+    , filepath
+    , hspec              >=2.10 && <2.12
+    , poseidon
+    , postgresql-binary
+    , postgresql-libpq
+    , process            >=1.6  && <1.7
+    , scientific
+    , text
+    , time
+    , uuid-types
+    , vector

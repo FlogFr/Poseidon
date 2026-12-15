@@ -1,0 +1,105 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: GHC ${{ matrix.ghc }} / PostgreSQL ${{ matrix.postgres }}${{ matrix.oldest && ' / oldest deps' || '' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ghc: ["9.6", "9.8", "9.10", "9.12"]
+        postgres: ["18"]
+        oldest: [false]
+        include:
+          - { ghc: "9.12", postgres: "15", oldest: false }
+          - { ghc: "9.12", postgres: "16", oldest: false }
+          - { ghc: "9.12", postgres: "17", oldest: false }
+          # Oldest dependency versions the bounds allow.
+          - { ghc: "9.6", postgres: "15", oldest: true }
+    services:
+      postgres:
+        image: postgres:${{ matrix.postgres }}-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      POSEIDON_TEST_DSN: postgresql://postgres:postgres@localhost:5432/postgres
+      POSEIDON_TEST_REQUIRE_DB: "1"
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install libpq
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpq-dev
+
+      - uses: haskell-actions/setup@v2
+        id: setup
+        with:
+          ghc-version: ${{ matrix.ghc }}
+          cabal-version: latest
+
+      - name: Use the oldest dependencies
+        if: matrix.oldest
+        run: cp cabal.project.oldest cabal.project
+
+      - name: Configure
+        run: |
+          cabal configure --enable-tests --ghc-options=-Werror
+          cabal build all --dry-run
+
+      - uses: actions/cache/restore@v4
+        id: cache
+        with:
+          path: ${{ steps.setup.outputs.cabal-store }}
+          key: cabal-${{ runner.os }}-${{ steps.setup.outputs.ghc-version }}-${{ matrix.oldest }}-${{ hashFiles('dist-newstyle/cache/plan.json') }}
+          restore-keys: cabal-${{ runner.os }}-${{ steps.setup.outputs.ghc-version }}-${{ matrix.oldest }}-
+
+      - name: Build dependencies
+        run: cabal build all --only-dependencies
+
+      - uses: actions/cache/save@v4
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: ${{ steps.setup.outputs.cabal-store }}
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+      - name: Build
+        run: cabal build all
+
+      - name: Test
+        run: cabal test all --test-show-details=direct
+        env:
+          # The `job` context is only available at step level.
+          POSEIDON_TEST_RESTART_CMD: docker restart ${{ job.services.postgres.id }}
+
+  package:
+    name: Package checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install libpq
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpq-dev
+      - uses: haskell-actions/setup@v2
+        with:
+          ghc-version: "9.12"
+          cabal-version: latest
+      - run: cabal check
+      - run: cabal sdist
+      - run: cabal haddock --haddock-all
